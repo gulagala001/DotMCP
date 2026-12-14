@@ -8,6 +8,8 @@
 
 [下载源码](https://github.com/gulagala001/DotMCP/archive/refs/heads/main.zip) · [安装与连接](docs/setup.md)
 
+**首次安装**：先在 ChatGPT 网页版打开 **Plugins（插件）→ ＋ → Add custom MCP server**。[查看填写示例](docs/setup.md#连接-chatgpt-中的-dot)。只运行 `codex mcp add` 不会把插件添加到 ChatGPT。
+
 ## 子代理可以在哪里工作？
 
 - **本地 Mac 或 Windows**：在已授权的项目目录里读写代码、运行测试。

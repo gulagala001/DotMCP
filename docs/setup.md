@@ -1,11 +1,14 @@
 # DotMCP 安装与连接
 
-下载并解压 [DotMCP 主分支](https://github.com/gulagala001/DotMCP/archive/refs/heads/main.zip)。你需要一个支持 Dot、自定义 MCP、MCP Events 和原生子代理的 ChatGPT 账号，以及支持 MCP 的本地客户端。
+DotMCP 需要接两端。**ChatGPT 里的 Dot 接收任务，本地 Codex 等客户端派发任务。**
 
+先在电脑上打开 ChatGPT 网页版，进入 **Plugins（插件）→ ＋ → Add custom MCP server（添加自定义 MCP 服务器）**。看到表单后，按下面的步骤生成地址。已有地址可直接跳到[填写表单](#连接-chatgpt-中的-dot)。
+
+> **找不到入口？** 新版插件页无需先开开发者模式。[OpenAI 帮助中心](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)未保证 Plus 个人账号可用。请确认当前账号和工作区有添加权限。只运行 `codex mcp add` 不会给 ChatGPT 添加插件。
 
 ## 启动
 
-默认使用 [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)，无需 ngrok。安装并登录 Tailscale，安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，解压项目。终端启动后可在浏览器管理任务。
+默认使用 [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)，无需 ngrok。安装并登录 Tailscale，安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，[下载并解压项目](https://github.com/gulagala001/DotMCP/archive/refs/heads/main.zip)。在含有 `dot.py` 的目录打开终端。
 
 1. 首次在终端运行以下命令，按提示批准 Funnel。它会把本机 18788 端口公开到互联网，请先确认该端口未被其他程序使用。已有其他 Funnel 服务时请先检查配置，避免覆盖。
 
@@ -27,24 +30,27 @@
 
 不使用 Tailscale 时运行 `uv run --extra ngrok dot.py ngrok`，首次输入自己的 [ngrok Authtoken](https://dashboard.ngrok.com/get-started/your-authtoken)。已有 ngrok 用户继续使用此命令即可。免费版有[流量限制和浏览器提示页](https://ngrok.com/docs/pricing-limits/free-plan-limits)。
 
-## 本地任务面板与命令行
+## 连接 ChatGPT 中的 Dot
 
-打开 [DotMCP 面板](http://127.0.0.1:18787/chat)，输入启动窗口的授权密码。支持实时对话、历史记录、批次及子代理详情、答复提问、补充指令、取消、附件下载、Markdown 导出和深浅色切换。面板和主控 API 仅在本机提供，不要将 18787 端口共享到公网。
-
-可选命令行工具支持发送、等待、查看记录、上传文件及调用 MCP 工具。
-
-```sh
-uv run dot_mcp_cli.py threads
-uv run dot_mcp_cli.py --help
-```
-
-## 连接 Dot
-
-在 ChatGPT 添加自定义 MCP，粘贴终端显示的 **Dot MCP** 地址（以 /mcp 结尾），选择 OAuth。确认是自己的域名后，在授权页输入终端显示的授权密码。在你的 Dot 中启用该连接，发送以下指令。
+1. 回到 ChatGPT 网页版，打开 **Plugins → ＋ → Add custom MCP server**。
+2. 名称填 `DotMCP`，连接方式选 **Server URL**。
+3. 粘贴启动窗口里 **Dot MCP** 后面的完整地址，例如 `https://device.example.ts.net/mcp`。这里要带 `/mcp`。
+4. 认证选 **OAuth**，阅读并确认风险提示，点击 **Create as a plugin**。授权时核对域名，输入启动窗口显示的授权密码。
+5. 在 Dot 会话中启用 DotMCP，发送下面这段话。
 
 > 请订阅这个连接的 task.dispatched。收到事件后用 get_pending_runs 查看批次，普通消息用 get_pending_tasks 领取并用 dot_reply 回复。批次任务按执行端说明启动原生子代理，使用 agent_start 和 agent_complete 回报。不要启用付费服务。缺少能力时用 agent_ask 告知主控。
 
+想确认订阅是否成功？在项目目录另开终端，运行 `uv run dot_mcp_cli.py mcp list_subagents`。如果 `active_dot_subscriptions` 为 0，请确认 Dot 支持 MCP Events 并重新订阅。
+
 ## 连接本地客户端
+
+**Codex CLI** 用户把路径换成自己的项目目录，执行下面的命令，再打开新会话。保持原来的服务窗口运行。
+
+```sh
+codex mcp add dot -- uv run --directory "C:/Tools/DotMCP" dot.py stdio
+```
+
+**其他客户端** 任选下面一种方式。
 
 支持 stdio 的客户端可以配置如下。替换为解压目录的绝对路径，Windows 可写成 C:/Tools/DotMCP。
 
@@ -61,11 +67,24 @@ uv run dot_mcp_cli.py --help
 
 使用 Streamable HTTP 时，地址为 `http://127.0.0.1:18787/mcp/orchestrator`，Bearer 令牌取自本机 `.data/client`。只在可信客户端填写。无需同时配两种方式。
 
+## 验证连接
+
 向本地主控发送以下请求。
 
 > 先调用 list_subagents 检查 active_dot_subscriptions。为 0 就停止并提醒我重新订阅。否则用 spawn_subagents 派两个独立的纯推理任务，分别计算 17×19 和 23×29，使用 wait_subagents 回收并报告实际结果。
 
 公网连接和 Dot 自动唤醒尚未完成实机验证。预期结果为 323 和 667。订阅计数仅代表本地有未到期记录，收到实际结果才算连通。电脑需保持在线。订阅过期请重新订阅，授权过期请重新连接。
+
+## 本地任务面板与命令行
+
+打开 [DotMCP 面板](http://127.0.0.1:18787/chat)，输入启动窗口的授权密码。支持实时对话、历史记录、批次及子代理详情、答复提问、补充指令、取消、附件下载、Markdown 导出和深浅色切换。面板和主控 API 仅在本机提供，不要将 18787 端口共享到公网。
+
+可选命令行工具支持发送、等待、查看记录、上传文件及调用 MCP 工具。
+
+```sh
+uv run dot_mcp_cli.py threads
+uv run dot_mcp_cli.py --help
+```
 
 ## 数据与限制
 
